@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO users (username) VALUES ($1) RETURNING id, username",
+  "query": "SELECT id, username, cursor FROM users WHERE owner_id=$1 AND cursor>$2 ORDER BY cursor LIMIT $3",
   "describe": {
     "columns": [
       {
@@ -24,17 +24,31 @@
             "name": "username"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "cursor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "cursor"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Uuid",
+        "Int8",
+        "Int8"
       ]
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "f56fe1192d7a765ca72a6d5d030fa1c30d78962838089a98de3581f6731c5a39"
+  "hash": "f08b72acacadd9264dedb9955c3f23844cd3ce049853cec7bed1a256a484e6cc"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, username FROM users WHERE id = $1",
+  "query": "INSERT INTO users(id,owner_id,username) VALUES($1,$2,$3) RETURNING id,username",
   "describe": {
     "columns": [
       {
@@ -28,7 +28,9 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Uuid",
+        "Text"
       ]
     },
     "nullable": [
@@ -36,5 +38,5 @@
       false
     ]
   },
-  "hash": "358f243683ea759a066982024b15935c547aac60d82a4e5e2961dce893783853"
+  "hash": "7c6b11695d20a54685f98ef7af4c32a7aac579412252ee975709bdaa83aa4dff"
 }

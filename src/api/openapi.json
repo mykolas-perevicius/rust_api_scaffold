@@ -7,10 +7,10 @@
   "paths": {
     "/users": {
       "get": {
-        "summary": "List users in UUID order",
+        "summary": "List users by increasing cursor",
         "responses": {
           "200": {
-            "description": "List users in UUID order",
+            "description": "List users by increasing cursor",
             "headers": {
               "X-Request-ID": {
                 "schema": {
@@ -24,7 +24,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/User"
+                    "$ref": "#/components/schemas/Entry"
                   }
                 }
               }
@@ -55,11 +55,11 @@
             "in": "query"
           },
           {
-            "name": "offset",
+            "name": "after",
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 4294967295,
+              "format": "int64",
               "default": 0
             },
             "in": "query"
@@ -123,7 +123,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Reuse a UUID for retries of the same create."
+          }
+        ]
       }
     },
     "/users/{id}": {
@@ -339,6 +350,23 @@
           }
         }
       }
+    },
+    "/metrics": {
+      "get": {
+        "summary": "Scrape counters and pool gauges",
+        "responses": {
+          "200": {
+            "description": "Prometheus text",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -410,6 +438,29 @@
               }
             },
             "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Entry": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "cursor"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,32}$"
+          },
+          "cursor": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "additionalProperties": false

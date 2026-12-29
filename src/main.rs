@@ -1,6 +1,9 @@
 mod api;
 mod config;
 mod db;
+#[cfg(feature = "jobs")]
+mod jobs;
+mod metrics;
 
 use actix_web::{
     body::MessageBody,
@@ -40,6 +43,7 @@ async fn request(
     let start = Instant::now();
     let id = Uuid::new_v4().to_string();
     let mut response = next.call(req).await?;
+    metrics::record(response.status().as_u16());
     response.headers_mut().insert(
         header::HeaderName::from_static("x-request-id"),
         header::HeaderValue::from_str(&id).unwrap(),
@@ -79,7 +83,11 @@ async fn main() -> std::io::Result<()> {
     .shutdown_timeout(8)
     .bind((config.host, config.port))?
     .run();
+    #[cfg(feature = "jobs")]
+    let worker = actix_web::rt::spawn(jobs::worker(pool.clone()));
     let result = server.await;
+    #[cfg(feature = "jobs")]
+    worker.abort();
     pool.close().await;
     result
 }

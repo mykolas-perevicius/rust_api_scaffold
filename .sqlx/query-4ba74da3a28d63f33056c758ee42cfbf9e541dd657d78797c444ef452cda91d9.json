@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO login_windows(login) VALUES($1)\n        ON CONFLICT(login) DO UPDATE SET\n          attempts = CASE WHEN login_windows.start_time <= now()-interval '1 minute'\n                          THEN 1 ELSE login_windows.attempts+1 END,\n          start_time = CASE WHEN login_windows.start_time <= now()-interval '1 minute'\n                            THEN now() ELSE login_windows.start_time END\n        WHERE login_windows.attempts < 5 OR login_windows.start_time <= now()-interval '1 minute'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4ba74da3a28d63f33056c758ee42cfbf9e541dd657d78797c444ef452cda91d9"
+}

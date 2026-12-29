@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+argon2 = { version = "0.5", optional = true }
+tokio = { version = "1", features = ["sync"], optional = true }
 actix-web = { version = "4", default-features = false, features = ["macros"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -15,3 +17,11 @@ uuid = { version = "1", features = ["v4", "serde"] }
 [profile.release]
 strip = true
 opt-level = "s"
+
+[features]
+default = ["auth", "jobs"]
+auth = ["dep:argon2", "dep:tokio"]
+jobs = []
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE users SET username = $1 WHERE id = $2 RETURNING id, username",
+  "query": "SELECT id, username FROM users WHERE id=$1 AND owner_id=$2",
   "describe": {
     "columns": [
       {
@@ -28,7 +28,7 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
+        "Uuid",
         "Uuid"
       ]
     },
@@ -37,5 +37,5 @@
       false
     ]
   },
-  "hash": "34c480cf0752d9f360d25854b27be5105bd19f2f3b22f3f6af0ed38d7eeca73a"
+  "hash": "1f51fdcdefa59735937172d5930a21329d2470b921f54598cda4ab7090cb7f2a"
 }

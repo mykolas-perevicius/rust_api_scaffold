@@ -9,7 +9,7 @@ jobs:
     env:
       SQLX_OFFLINE: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -20,3 +20,23 @@ jobs:
       - run: python3 tests/service.py
       - uses: taiki-e/install-action@cargo-audit
       - run: cargo audit
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: docker-compose.yml:compose.load.yml
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker compose build --no-cache
+      - run: docker compose up -d
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install playwright==1.62.0 && python3 -m playwright install --with-deps chromium webkit firefox
+      - name: Exercise the docs in Chromium, WebKit and Firefox
+        run: python3 tests/docs.py
+      - name: Check pool saturation and measure API under 256 MiB
+        run: python3 tests/load.py
+      - if: always()
+        run: docker compose down -v

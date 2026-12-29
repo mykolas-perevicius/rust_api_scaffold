@@ -1,3 +1,5 @@
+#[cfg(feature = "auth")]
+mod auth;
 mod health;
 mod users;
 use actix_web::{http::StatusCode as Status, web, HttpResponse, ResponseError};
@@ -46,7 +48,13 @@ impl From<sqlx::Error> for ApiError {
         }
     }
 }
+async fn unsupported() -> HttpResponse {
+    ApiError(Status::METHOD_NOT_ALLOWED, "Method not allowed").error_response()
+}
 pub fn routes(cfg: &mut web::ServiceConfig) {
+    #[cfg(feature = "auth")]
+    cfg.configure(auth::routes);
+    cfg.route("/metrics", web::get().to(crate::metrics::scrape));
     cfg.app_data(
         web::JsonConfig::default()
             .limit(8192)
@@ -57,7 +65,9 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
                     _ if matches!(err, actix_web::error::JsonPayloadError::ContentType) => {
                         ApiError(Status::UNSUPPORTED_MEDIA_TYPE, "Expected application/json")
                     }
-                    _ => ApiError::bad("Expected a JSON object with only a username string"),
+                    _ => ApiError::bad(
+                        "Invalid JSON or unexpected fields. See the request schema at /docs",
+                    ),
                 }
                 .into()
             }),
@@ -66,7 +76,7 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
         web::PathConfig::default().error_handler(|_, _| ApiError::bad("id must be a UUID").into()),
     )
     .app_data(web::QueryConfig::default().error_handler(|_, _| {
-        ApiError::bad("Use unsigned integers for limit and offset only").into()
+        ApiError::bad("Use unsigned integers for limit and after only").into()
     }))
     .route("/health", web::get().to(health::live))
     .route("/ready", web::get().to(health::ready))
@@ -81,9 +91,11 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
     .route(
         "/openapi.json",
         web::get().to(|| async {
-            HttpResponse::Ok()
-                .content_type("application/json")
-                .body(include_str!("openapi.json"))
+            let spec: serde_json::Value =
+                serde_json::from_str(include_str!("openapi.json")).unwrap();
+            #[cfg(feature = "auth")]
+            let spec = auth::describe(spec);
+            HttpResponse::Ok().json(spec)
         }),
     )
     .configure(users::register)
