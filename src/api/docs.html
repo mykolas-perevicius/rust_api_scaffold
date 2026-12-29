@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Users API · Try a request</title>
+<style>
+body{font:17px/1.5 system-ui;margin:6vh auto;padding:0 5%;max-width:42rem;color:#173448;background:#f3f7fa}
+input,select,button,pre{display:block;width:100%;box-sizing:border-box;padding:.7rem;margin:.3rem 0 1rem;border:1px solid #adc1ca;border-radius:.4rem;font:inherit;background:white}
+button,pre{background:#173448;color:white} button{cursor:pointer;background:#00685b}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.6 monospace}
+</style>
+<a href="/openapi.json">OpenAPI specification</a>
+<h1>Users API</h1>
+<p>Requests change the connected database. Create a user to fill in the ID below.</p>
+<form>
+<label>Request<select id="operation"></select></label>
+<label>ID<input id="uid" placeholder="UUID"></label>
+<label>Username<input id="username" value="sample_1" maxlength="32"></label>
+<label>Paging<input id="paging" value="limit=20&amp;offset=0"></label>
+<button>Send request</button>
+</form>
+<pre id="result" aria-live="polite">Ready</pre>
+<script type="module">
+const field = id => document.getElementById(id);
+const op = field('operation'), output = field('result');
+const spec = await (await fetch('/openapi.json')).json();
+for (const [path, methods] of Object.entries(spec.paths)) {
+  for (const method of Object.keys(methods)) op.add(new Option(method.toUpperCase() + ' ' + path));
+}
+op.onchange = () => {
+  field('uid').parentElement.hidden = !op.value.includes('{id}');
+  field('username').parentElement.hidden = !/^(POST|PUT)/.test(op.value);
+  field('paging').parentElement.hidden = op.value !== 'GET /users';
+};
+op.onchange();
+document.querySelector('form').onsubmit = async event => {
+  event.preventDefault();
+  const [method, path] = op.value.split(' ');
+  let url = path.replace('{id}', encodeURIComponent(field('uid').value));
+  if (op.value === 'GET /users') url += '?' + new URLSearchParams(field('paging').value);
+  const options = {method};
+  if (method === 'POST' || method === 'PUT') {
+    options.headers = {'Content-Type':'application/json'};
+    options.body = JSON.stringify({username:field('username').value});
+  }
+  try {
+    const res = await fetch(url, options);
+    const data = res.status === 204 ? null : await res.json();
+    if (data?.id) field('uid').value = data.id;
+    output.textContent = [res.status, res.headers.get('x-request-id'), JSON.stringify(data,null,2)].join('\n');
+  } catch { output.textContent = 'Could not read the response'; }
+};
+</script>

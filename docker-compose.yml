@@ -1,14 +1,30 @@
-version: "3.9"
 services:
+  db:
+    image: postgres:17-alpine
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
   api:
     build: .
-    ports: ["8080:8080"]
-    environment: ["RUST_LOG=info"]
-    depends_on: [db]
-  db:
-    image: postgres:16-alpine
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: mydb
-    ports: ["5432:5432"]
+      DATABASE_URL: postgres://postgres@db/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [database, default]
+    stop_grace_period: 15s
+networks:
+  database:
+    internal: true
+volumes:
+  data:
