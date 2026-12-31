@@ -1,0 +1,56 @@
+name: Rust CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SQLX_OFFLINE: "true"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: python3 tests/service.py
+      - uses: taiki-e/install-action@cargo-audit
+      - run: cargo audit
+      - run: python3 tests/regressions.py
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: docker-compose.yml:compose.load.yml
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker compose build --no-cache
+      - run: python3 demo.py
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install playwright==1.62.0 && python3 -m playwright install --with-deps chromium webkit firefox
+      - name: Exercise the docs in Chromium, WebKit and Firefox
+        run: python3 tests/docs.py
+      - name: Check pool saturation and measure API under 256 MiB
+        run: python3 tests/load.py
+      - if: always()
+        run: docker compose down -v
+
+
+  walkthrough:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -p test_demo.py

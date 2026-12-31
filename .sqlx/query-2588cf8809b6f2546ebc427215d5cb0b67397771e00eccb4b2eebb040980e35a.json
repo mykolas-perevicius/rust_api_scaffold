@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE jobs SET attempts=attempts+1,\n                   run_after=clock_timestamp()+interval '1 second' * (1 << attempts),\n                   dead_at=CASE WHEN attempts>=2 THEN clock_timestamp() END\n               WHERE id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2588cf8809b6f2546ebc427215d5cb0b67397771e00eccb4b2eebb040980e35a"
+}
