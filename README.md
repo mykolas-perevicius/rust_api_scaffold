@@ -1,6 +1,19 @@
 # rust_api_scaffold
 
-Run this from a fresh clone with Docker Compose v2 and BuildKit.
+From a fresh clone with Docker Compose v2, BuildKit and Python 3, run
+
+```sh
+python demo.py
+```
+
+Use `python3` if that is your Python 3 command. The same script runs on
+macOS, Windows and Linux. It starts Postgres and the API, waits for startup
+migrations, then prints the requests and responses. With accounts enabled
+it signs up a disposable account, signs in, creates and lists a user, then
+signs out everywhere. Passwords and tokens are redacted. The API keeps
+running and the sample data remains in the local database.
+
+To start the stack without creating sample data, run
 
 ```sh
 docker compose up --build
