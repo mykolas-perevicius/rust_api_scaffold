@@ -197,6 +197,7 @@ def holding(container, statement):
         yield
     finally:
         proc.stdin.close()
+        proc.stdout.close()
         assert proc.wait(timeout=10) == 0
 
 
@@ -429,7 +430,8 @@ def run():
                 + secrets
             )
             logged = {
-                json.loads(line)["fields"]["request_id"] for line in text.splitlines()
+                json.loads(line)["fields"].get("request_id")
+                for line in text.splitlines()
             }
             assert request_ids <= logged
 

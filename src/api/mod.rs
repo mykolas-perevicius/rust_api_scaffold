@@ -32,7 +32,13 @@ impl ResponseError for ApiError {
 impl From<sqlx::Error> for ApiError {
     fn from(err: sqlx::Error) -> Self {
         use sqlx::Error::*;
+        if !matches!(err, RowNotFound) {
+            crate::db::failure("request", &err);
+        }
         match err {
+            Database(e) if e.code().as_deref() == Some("57014") => {
+                Self(Status::GATEWAY_TIMEOUT, "Request timed out")
+            }
             RowNotFound => Self(Status::NOT_FOUND, "User not found"),
             Database(e) if e.is_unique_violation() => {
                 Self(Status::CONFLICT, "Username already taken")

@@ -37,7 +37,11 @@ if args.no_jobs:
 
 modules = {
     "auth": ("src/api/auth.rs", "src/api/auth.json", "migrations/0003_auth.sql"),
-    "jobs": ("src/jobs.rs", "migrations/0004_jobs.sql"),
+    "jobs": (
+        "src/jobs.rs",
+        "migrations/0004_jobs.sql",
+        "migrations/0005_job_retries.sql",
+    ),
 }
 
 
@@ -55,7 +59,9 @@ def skip(path):
 
 def customize(text, path):
     if path == "README.md":
-        text = re.sub(r"## Start a new project.*?(?=<!-- auth -->|## )", "", text, flags=re.S)
+        text = re.sub(
+            r"## Start a new project.*?(?=<!-- auth -->|## )", "", text, flags=re.S
+        )
         for feature in omit:
             text = re.sub(
                 rf"<!-- {feature} -->.*?<!-- /{feature} -->\n", "", text, flags=re.S

@@ -156,6 +156,7 @@ async fn update(
     input: web::Json<Input>,
 ) -> Response {
     let owner = owner(&req, &db).await?;
+    let mut tx = db.begin().await?;
     input.validate()?;
     let user = sqlx::query_as!(
         User,
@@ -164,20 +165,23 @@ async fn update(
         *id,
         owner
     )
-    .fetch_one(db.get_ref())
+    .fetch_one(&mut *tx)
     .await?;
+    tx.commit().await?;
     Ok(HttpResponse::Ok().json(user))
 }
 
 async fn delete(req: HttpRequest, db: Db, id: web::Path<Uuid>) -> Response {
     let owner = owner(&req, &db).await?;
+    let mut tx = db.begin().await?;
     sqlx::query!(
         "DELETE FROM users WHERE id=$1 AND owner_id=$2 RETURNING id",
         *id,
         owner
     )
-    .fetch_one(db.get_ref())
+    .fetch_one(&mut *tx)
     .await?;
+    tx.commit().await?;
     Ok(HttpResponse::NoContent().finish())
 }
 

@@ -40,8 +40,11 @@ impl Credentials {
 }
 
 // OWASP Password Storage Cheat Sheet, Argon2id minimum (19 MiB, t=2, p=1).
-async fn password_work(password: String, stored: Option<String>) -> Result<String, ApiError> {
-    let permit = HASH_SLOTS.try_acquire().map_err(|_| LIMITED)?;
+async fn password_work(
+    permit: tokio::sync::SemaphorePermit<'static>,
+    password: String,
+    stored: Option<String>,
+) -> Result<String, ApiError> {
     web::block(move || {
         let _permit = permit;
         let params = Params::new(19456, 2, 1, None).map_err(|_| FAILURE)?;
@@ -69,7 +72,8 @@ type Response = Result<HttpResponse, ApiError>;
 async fn register(db: Db, body: web::Json<Credentials>) -> Response {
     body.validate()?;
     let Credentials { login, password } = body.into_inner();
-    let hash = password_work(password, None).await?;
+    let permit = HASH_SLOTS.acquire().await.map_err(|_| FAILURE)?;
+    let hash = password_work(permit, password, None).await?;
     let result = sqlx::query!(
         "INSERT INTO accounts(login,password_hash) VALUES ($1,$2) ON CONFLICT DO NOTHING",
         login,
@@ -86,6 +90,7 @@ async fn register(db: Db, body: web::Json<Credentials>) -> Response {
 async fn signin(db: Db, body: web::Json<Credentials>) -> Response {
     body.validate()?;
     let Credentials { login, password } = body.into_inner();
+    let permit = HASH_SLOTS.acquire().await.map_err(|_| FAILURE)?;
     // Reserve an attempt before hashing, even for unknown accounts. Postgres
     // serializes contenders on the unique login, across all API replicas.
     let admitted = sqlx::query!(
@@ -112,10 +117,10 @@ async fn signin(db: Db, body: web::Json<Credentials>) -> Response {
     .fetch_optional(db.get_ref())
     .await?;
     let Some(account) = found else {
-        password_work(password, None).await?;
+        password_work(permit, password, None).await?;
         return Err(INVALID);
     };
-    password_work(password, Some(account.password_hash)).await?;
+    password_work(permit, password, Some(account.password_hash)).await?;
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     sqlx::query!(
         "INSERT INTO sessions(digest,account_id) VALUES(sha256($1),$2)",

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM jobs WHERE finished_at IS NULL ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED",
+  "query": "SELECT id FROM jobs WHERE finished_at IS NULL AND dead_at IS NULL AND run_after <= now() ORDER BY run_after,id LIMIT 1 FOR UPDATE SKIP LOCKED",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "b9bd75af3576d8320c0cf55d4c7244710be34f1d8209671d27de966e3cd79860"
+  "hash": "f590f36f81018e0db20abaeed084959da1ea289c5cc6312a17d2e5e2aaa79aca"
 }

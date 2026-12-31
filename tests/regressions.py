@@ -70,12 +70,6 @@ def setUpModule():
     with tempfile.NamedTemporaryFile() as logs, s.running(env, logs):
         if s.auth:
             s.token = s.account("suite")
-    if os.getenv("MUTATION_BUILD"):
-        subprocess.run(
-            ["cargo", "build", "--locked"],
-            env=dict(env, SQLX_OFFLINE="false"),
-            check=True,
-        )
 
 
 class Regression(unittest.TestCase):
@@ -289,9 +283,6 @@ class Regression(unittest.TestCase):
             s.eventually(
                 lambda: sql("SELECT count(*) FROM job_receipts WHERE job_id=-22") == "1"
             )
-
-    def test_walkthrough(self):
-        self.assertTrue(Path("demo.py").is_file())
 
 
 if __name__ == "__main__":

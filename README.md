@@ -68,8 +68,8 @@ Postgres stores a SHA-256 digest of each random bearer token. Sessions
 expire after 12 hours. DELETE /sessions revokes all existing sessions for
 the caller. Requests already authorized can finish. A database counter
 admits five sign-in attempts per login in a fixed one-minute window,
-including successes and unknown logins. Excess attempts and a full hash
-queue return 429. Restarting the app preserves both sessions and limits.
+including successes and unknown logins. Excess attempts return 429. Hash requests wait in FIFO order inside the
+five-second deadline. Only admitted sign-ins spend an attempt. Restarting the app preserves both sessions and limits.
 <!-- /auth -->
 
 ## User records
@@ -105,7 +105,10 @@ Application errors look like `{"error":{"code":409,"message":"Username already t
 Expect 400 for invalid input, 404 for missing rows, 409 for conflicts,
 413 above 8 KiB of JSON, 415 for missing or wrong JSON media type,
 500 for unexpected failures, 503 for unavailable database connections and
-504 after five seconds on user and account routes. Each response includes a
+504 for canceled statements or the five-second HTTP deadline. Postgres
+limits each pooled statement to four seconds. Migrations use a separate
+connection with a 30-second limit. Database errors log SQLSTATE and
+constraint name when available, never the server message. Each response includes a
 generated `X-Request-ID`. Request logs contain that ID, route template,
 status and duration. Logs and metrics omit raw paths, credentials, usernames,
 bodies and client headers.
@@ -119,6 +122,17 @@ uses `FOR UPDATE SKIP LOCKED`, inserts a local receipt and marks the job
 finished in a single transaction. A crashed worker loses its lock when
 Postgres detects disconnection. Uncommitted effects roll back and another
 worker can retry. Inspect `jobs` and `job_receipts` to follow progress.
+A failed effect rolls back to a savepoint. Retries wait one second and
+then two seconds. After the third failure the job stops until an operator
+fixes the cause and resets that job. Inspect and retry in psql with the
+chosen numeric ID in place of 42.
+
+```sql
+SELECT id, attempts, dead_at FROM jobs WHERE dead_at IS NOT NULL;
+UPDATE jobs SET attempts=0, dead_at=NULL, run_after=now()
+WHERE id=42 AND dead_at IS NOT NULL RETURNING id;
+```
+
 There is no mail delivery. Keep work short and transactional. External effects
 would need their own idempotency guarantees.
 <!-- /jobs -->
@@ -152,6 +166,7 @@ cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 python3 tests/service.py
+python3 tests/regressions.py
 cargo audit
 ```
 
@@ -232,5 +247,7 @@ The distroless runtime runs as UID/GID 65532.
 - Define retention for credentials, expired sessions, throttle windows,
   replayed payloads, job history and backups. Support erasure, including
   old usernames retained for replay. Test restore and migration procedures.
-- Add monitoring and alerts, job retry limits and poison-job handling.
+- Alert operators on dead jobs and sustained database errors.
   Benchmark realistic traffic and password costs before sizing the pool.
+
+MIT © 2025 Mykolas Perevicius

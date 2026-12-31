@@ -12,7 +12,13 @@ pub async fn ready(pool: web::Data<PgPool>) -> Result<HttpResponse, ApiError> {
         sqlx::query!("SELECT 1 AS probe").fetch_one(pool.get_ref()),
     )
     .await
-    .map_err(|_| ApiError::unavailable())?
-    .map_err(|_| ApiError::unavailable())?;
+    .map_err(|_| {
+        tracing::error!("Readiness query timed out");
+        ApiError::unavailable()
+    })?
+    .map_err(|err| {
+        crate::db::failure("readiness", &err);
+        ApiError::unavailable()
+    })?;
     Ok(live().await)
 }
