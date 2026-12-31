@@ -20,6 +20,17 @@ jobs:
       - run: python3 tests/service.py
       - uses: taiki-e/install-action@cargo-audit
       - run: cargo audit
+      - name: Reproduce review findings on the unchanged server
+        run: |
+          cargo build --locked
+          python3 tests/regressions.py
+      - name: Confirm expiry, skip-locked and drain tests detect removal
+        if: always()
+        run: |
+          sed -i 's/ AND expires_at>now()//' src/api/auth.rs
+          sed -i 's/ SKIP LOCKED//' src/jobs.rs
+          sed -i 's/shutdown_timeout(8)/shutdown_timeout(0)/' src/main.rs
+          MUTATION_BUILD=1 python3 tests/regressions.py Regression.test_expiry Regression.test_skip_locked Regression.test_shutdown
 
   container:
     runs-on: ubuntu-latest

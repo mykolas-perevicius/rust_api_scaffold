@@ -167,8 +167,12 @@ def sql(container, statement):
     )
 
 
-@contextmanager
 def locked(container, table):
+    return holding(container, f"LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE")
+
+
+@contextmanager
+def holding(container, statement):
     proc = subprocess.Popen(
         [
             "docker",
@@ -187,9 +191,7 @@ def locked(container, table):
         text=True,
     )
     try:
-        proc.stdin.write(
-            f"BEGIN; LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE; SELECT 1;\n"
-        )
+        proc.stdin.write(f"BEGIN; {statement}; SELECT 1;\n")
         proc.stdin.flush()
         assert proc.stdout.readline().strip() == "1"
         yield
